@@ -1,7 +1,7 @@
 # Project Goal & Target Specifications
 
 ## 1. Project Vision
-Build a dedicated USB Audio Class (UAC 1.0) digital audio transport backend for **squeezelite-esp32** on the **ESP32-S3**. This allows an ESP32-S3 development board to act as a standalone Logitech Media Server (LMS) player, streaming bit-perfect digital audio over its native USB OTG port directly to external USB DACs (such as the **TRN TE** USB DAC dongle) instead of traditional I2S DAC chips.
+Build a dedicated **I2S audio output** backend for **squeezelite-esp32** on the **ESP32-S3**, using a **PCM5102A DAC module** for analog audio output. This allows an ESP32-S3 development board to act as a standalone Logitech Media Server (LMS) player, streaming high-quality digital audio over I2S to the PCM5102A DAC for analog output to amplifiers or headphones.
 
 ---
 
@@ -12,42 +12,45 @@ Build a dedicated USB Audio Class (UAC 1.0) digital audio transport backend for 
 |                     ESP32-S3 (N16R8)                        |
 |  - 16MB Flash, 8MB Octal PSRAM                              |
 |  - UART USB-C Port  -----> PC (Flashing & Serial Logs)      |
-|  - Native USB OTG   -----> External USB Hub (D+ / D-)       |
+|  - I2S Bus           -----> PCM5102A DAC Module              |
 +-------------------------------------------------------------+
-                               |
-                               v
-               +-------------------------------+
-               |    Self-Powered USB Hub       | <--- 5V External Power
-               +-------------------------------+
-                               |
-                               v
-               +-------------------------------+
-               |      TRN TE USB DAC Dongle    | (UAC 1.0 Mode)
-               +-------------------------------+
-                               |
-                               v
-                     Analog Audio Out (3.5mm)
-                     To Headphones / Amplifier
+         |          |          |
+     GPIO12(BCK) GPIO13(WS) GPIO14(DOUT)
+         |          |          |
+         v          v          v
++-------------------------------+
+|       PCM5102A DAC Module     |
+|  SCK = GND (auto-generate)   |
+|  FMT = GND (I2S standard)    |
+|  XMT = 3.3V (unmuted)        |
++-------------------------------+
+                |
+                v
+      Analog Audio Out (L/R)
+      To Amplifier / Headphones
 ```
 
 ### Hardware Facts & Constraints
-1. **Dual USB Ports**:
-   - Port 1: USB-UART / CP2102 / CH340 / USB-Serial-JTAG used for firmware flashing, monitoring, and interactive CLI console (115200 baud).
-   - Port 2: Native USB OTG (GPIO19 = D-, GPIO20 = D+) operating in USB Host mode.
-2. **USB Power Management**:
-   - DAC is powered through an external self-powered USB hub positioned between the ESP32-S3 and the DAC.
-   - VBUS power boost from the ESP32-S3 board is NOT required.
+1. **I2S Pin Assignment (ESP32-S3)**:
+   - GPIO 12 = BCK (Bit Clock)
+   - GPIO 13 = WS / LRCK (Word Select)
+   - GPIO 14 = DO (Data Out)
+   - MCK = Not required (PCM5102A uses internal PLL from BCK)
+2. **PCM5102A Module Configuration**:
+   - SCK → GND (internal clock generation from BCK)
+   - FMT → GND (I2S standard format)
+   - XMT → 3.3V (de-emphasis off, unmuted)
 3. **Octal PSRAM Constraints**:
    - Octal PSRAM occupies GPIO35, GPIO36, and GPIO37. These GPIOs must remain untouched.
-   - **Critical**: PSRAM is **not DMA-capable**. Any buffer touched by the USB DMA engine (including isochronous OUT transfer buffers and staging buffers) must reside strictly in internal SRAM allocated via `MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA`.
+   - **Critical**: PSRAM is **not DMA-capable**. Audio DMA buffers reside in internal SRAM.
 4. **Target Audio Formats**:
-   - **Phase 1 & Phase 2 Target**: 44.1 kHz / 16-bit Stereo PCM (Red Book CD audio standard).
-   - **Future Expansion**: 48 kHz / 24-bit and up to 96 kHz / 24-bit.
+   - **Primary Target**: 44.1 kHz / 16-bit Stereo PCM (Red Book CD audio standard).
+   - **Supported**: Up to 192 kHz / 32-bit (limited by PCM5102A max 384 kHz).
 
 ---
 
 ## 3. Success Criteria
-- [x] Phase 0: Complete architecture analysis, verify IDF v4.4.8 compatibility, and evaluate UAC options.
-- [x] Phase 1: Standalone USB DAC test with sine wave generation and descriptor logging.
-- [x] Phase 2: Integrated Squeezelite `-o USB` backend streaming audio from LMS to TRN TE DAC.
-- [ ] Phase 3: Field verification with physical board and DAC dongle.
+- [x] Phase 0: Complete architecture analysis, verify IDF v4.4.8 compatibility.
+- [x] Phase 1: I2S pin configuration and PCM5102A wiring verified.
+- [ ] Phase 2: Build firmware with I2S output (`-o I2S`) and flash to ESP32-S3.
+- [ ] Phase 3: Verify audio playback from LMS through PCM5102A DAC.

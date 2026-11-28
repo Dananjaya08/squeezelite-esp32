@@ -1,4 +1,4 @@
-name: Build ESP32-S3 USB Firmware
+name: Build ESP32-S3 I2S Firmware
 
 on:
   push:
@@ -8,7 +8,7 @@ on:
 
 jobs:
   build:
-    name: Build S3-USB (ESP32-S3 N16R8)
+    name: Build S3-I2S-PCM5102 (ESP32-S3 N16R8)
     runs-on: ubuntu-latest
     container:
       image: sle118/squeezelite-esp32-idfv448:4.4.8
@@ -29,13 +29,13 @@ jobs:
           echo "Configuring target esp32s3 with S3-i2s defaults"
           idf.py -D SDKCONFIG_DEFAULTS="build-scripts/S3-i2s-sdkconfig.defaults" set-target esp32s3
           grep -q '^CONFIG_IDF_TARGET="esp32s3"$' sdkconfig
-          echo "Building firmware for ESP32-S3"
-          idf.py build -DDEPTH=16 -DBUILD_NUMBER=s3-usb-16
+          echo "Building firmware for ESP32-S3 with I2S (PCM5102)"
+          idf.py build -DDEPTH=16 -DBUILD_NUMBER=s3-i2s-16
 
       - name: Upload Binaries
         uses: actions/upload-artifact@v4
         with:
-          name: esp32s3-usb-firmware
+          name: esp32s3-i2s-firmware
           path: |
             build/bootloader/bootloader.bin
             build/partition_table/partition-table.bin
